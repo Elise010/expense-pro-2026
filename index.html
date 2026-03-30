@@ -1123,6 +1123,88 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   .reminder-bubble { bottom: 24px; right: 24px; }
 }
 
+/* Subcategory chips row */
+.subcat-chips {
+  display: flex;
+  gap: 7px;
+  padding: 0 16px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  animation: fadeUp 0.18s ease;
+}
+.subcat-chips::-webkit-scrollbar { display: none; }
+.subcat-chip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border2);
+  background: var(--bg2);
+  font-size: 13px;
+  color: var(--text2);
+  cursor: pointer;
+  font-family: var(--font-b);
+  font-weight: 500;
+  transition: all var(--transition);
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+}
+.subcat-chip:hover { background: var(--sage-bg); border-color: var(--sage-lt); color: var(--sage); }
+.subcat-chip.active {
+  background: var(--sage-bg);
+  border-color: var(--sage);
+  color: var(--sage);
+  font-weight: 700;
+}
+.subcat-chip.skip-chip {
+  border-style: dashed;
+  color: var(--text3);
+}
+.subcat-chip.skip-chip.active { background: var(--bg2); border-color: var(--text3); color: var(--text2); }
+
+/* tx subcategory badge */
+.tx-subcat {
+  font-size: 11px;
+  color: var(--text3);
+}
+.tx-subcat-arrow { color: var(--border2); margin: 0 2px; }
+
+/* Settings: subcategory management inside category item */
+.cat-manage-children {
+  padding: 4px 14px 8px 44px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cat-manage-child-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  font-size: 12px;
+  color: var(--text2);
+}
+.cat-manage-child-del {
+  width: 14px; height: 14px; border-radius: 50%; border: none;
+  background: var(--rose-bg); color: var(--rose); cursor: pointer;
+  font-size: 9px; display: flex; align-items: center; justify-content: center;
+  opacity: 0.7; transition: opacity var(--transition); padding: 0; flex-shrink: 0;
+}
+.cat-manage-child-del:hover { opacity: 1; }
+.cat-manage-add-child {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 8px; border-radius: 12px; border: 1.5px dashed var(--border2);
+  background: transparent; font-size: 12px; color: var(--text3); cursor: pointer;
+  transition: all var(--transition); font-family: var(--font-b);
+}
+.cat-manage-add-child:hover { border-color: var(--sage); color: var(--sage); background: var(--sage-bg); }
+
 /* Fixed expense items */
 .fi-item {
   padding: 10px 14px;
@@ -1250,6 +1332,8 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
         <!-- Category selector -->
         <div class="section-title" style="padding: 14px 16px 0; font-size:11px;">选择分类</div>
         <div class="cat-grid" id="cat-grid"></div>
+        <!-- Subcategory chips (shown after parent selected) -->
+        <div class="subcat-chips" id="subcat-chips" style="display:none;"></div>
 
         <!-- Amount input -->
         <div class="amount-area">
@@ -1544,19 +1628,78 @@ const MONTHLY_INSTALLMENTS = {
 };
 
 const DEFAULT_CATEGORIES = [
-  { key: 'food',  name: '餐饮', emoji: '🍜', color: '#9aab96' },
-  { key: 'trans', name: '交通', emoji: '🚇', color: '#8fa8bf' },
-  { key: 'shop',  name: '购物', emoji: '🛍️', color: '#afa6c3' },
-  { key: 'fun',   name: '娱乐', emoji: '🎮', color: '#c9a9a6' },
-  { key: 'cat',   name: '猫咪', emoji: '🐱', color: '#d4b09a' },
-  { key: 'misc',  name: '其他', emoji: '💸', color: '#b5a89a' }
+  { key: 'food',  name: '餐饮', emoji: '🍜', color: '#9aab96', children: [
+    { key: 'food_takeout', name: '外卖',     emoji: '🥡' },
+    { key: 'food_cafe',   name: '咖啡奶茶', emoji: '☕' },
+    { key: 'food_rest',   name: '堂食',     emoji: '🍽️' },
+    { key: 'food_snack',  name: '零食',     emoji: '🍩' },
+    { key: 'food_groc',   name: '买菜',     emoji: '🥬' },
+  ]},
+  { key: 'trans', name: '交通', emoji: '🚇', color: '#8fa8bf', children: [
+    { key: 'trans_metro', name: '地铁公交', emoji: '🚇' },
+    { key: 'trans_taxi',  name: '打车',     emoji: '🚕' },
+    { key: 'trans_fuel',  name: '加油',     emoji: '⛽' },
+  ]},
+  { key: 'shop',  name: '购物', emoji: '🛍️', color: '#afa6c3', children: [
+    { key: 'shop_cloth',  name: '服装',   emoji: '👗' },
+    { key: 'shop_daily',  name: '日用品', emoji: '🧴' },
+    { key: 'shop_digit',  name: '数码',   emoji: '📱' },
+    { key: 'shop_beauty', name: '美妆',   emoji: '💄' },
+  ]},
+  { key: 'fun',   name: '娱乐', emoji: '🎮', color: '#c9a9a6', children: [
+    { key: 'fun_game',  name: '游戏',   emoji: '🎮' },
+    { key: 'fun_movie', name: '电影',   emoji: '🎬' },
+    { key: 'fun_book',  name: '书籍',   emoji: '📚' },
+    { key: 'fun_sport', name: '运动',   emoji: '🏃' },
+  ]},
+  { key: 'cat',   name: '猫咪', emoji: '🐱', color: '#d4b09a', children: [
+    { key: 'cat_food', name: '猫粮零食', emoji: '🐟' },
+    { key: 'cat_med',  name: '医疗',     emoji: '💊' },
+    { key: 'cat_toy',  name: '玩具用品', emoji: '🎀' },
+  ]},
+  { key: 'misc',  name: '其他', emoji: '💸', color: '#b5a89a', children: [] }
 ];
 
 const EXTRA_COLORS = ['#96abb5','#c3afa6','#b0a896','#a8b5c9','#b5c3a6','#c9b5a8','#a6b5c3','#c3a6b5'];
 
 function getCategories() {
   const data = loadData();
-  return [...DEFAULT_CATEGORIES, ...(data.customCategories || [])];
+  const custom = (data.customCategories || []).map(c => ({ ...c, children: c.children || [] }));
+  return [...DEFAULT_CATEGORIES, ...custom];
+}
+
+// 获取某父分类的子分类（内置 + 用户自定义追加）
+function getSubcategories(parentKey) {
+  const parent = getCategories().find(c => c.key === parentKey);
+  if (!parent) return [];
+  const base = parent.children || [];
+  const data = loadData();
+  const extra = (data.customChildren?.[parentKey] || []);
+  return [...base, ...extra];
+}
+
+// 在所有层级中按 key 查找分类（含子分类）
+function findCategoryByKey(key) {
+  for (const cat of getCategories()) {
+    if (cat.key === key) return cat;
+    for (const child of (cat.children || [])) {
+      if (child.key === key) return child;
+    }
+    const extra = (loadData().customChildren?.[cat.key] || []);
+    for (const child of extra) {
+      if (child.key === key) return child;
+    }
+  }
+  return null;
+}
+
+// 通过子分类 key 找到父分类
+function findParentByChildKey(childKey) {
+  for (const cat of getCategories()) {
+    const all = [...(cat.children || []), ...(loadData().customChildren?.[cat.key] || [])];
+    if (all.some(c => c.key === childKey)) return cat;
+  }
+  return null;
 }
 
 const EMOJI_POOL = [
@@ -1601,12 +1744,14 @@ function getMonthlySpendableBudget(monthKey) {
 // ====================================================
 let currentView = 'today';
 let selectedCategory = '';
+let selectedSubcategory = '';
 let currentHistoryMonth = getCurrentMonth();
 let currentMonthlyMonth = getCurrentMonth();
 let pendingTransaction = null;
 let confirmAction = null;
 let editingTxId = null;
 let pickedEmoji = '';
+let addingSubcatFor = ''; // parent key when adding a subcategory in settings
 
 function getCurrentMonth() {
   const m = String(new Date().getMonth() + 1).padStart(2, '0');
@@ -1959,9 +2104,36 @@ function initTodayView() {
 
 function selectCategory(key) {
   selectedCategory = key;
+  selectedSubcategory = '';
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
   const btn = document.getElementById('cat-btn-' + key);
   if (btn) btn.classList.add('active');
+
+  // Show subcategory chips if this parent has children
+  const subs = getSubcategories(key);
+  const chipsEl = document.getElementById('subcat-chips');
+  if (!chipsEl) return;
+  if (subs.length === 0) { chipsEl.style.display = 'none'; return; }
+
+  chipsEl.style.display = 'flex';
+  chipsEl.innerHTML = `<button class="subcat-chip skip-chip active" onclick="selectSubcategory('')">不细分</button>` +
+    subs.map(s =>
+      `<button class="subcat-chip" id="subchip-${s.key}" onclick="selectSubcategory('${s.key}')">
+        <span>${s.emoji}</span>${s.name}
+      </button>`
+    ).join('');
+}
+
+function selectSubcategory(key) {
+  selectedSubcategory = key;
+  document.querySelectorAll('.subcat-chip').forEach(c => c.classList.remove('active'));
+  if (!key) {
+    const skip = document.querySelector('.skip-chip');
+    if (skip) skip.classList.add('active');
+  } else {
+    const chip = document.getElementById('subchip-' + key);
+    if (chip) chip.classList.add('active');
+  }
 }
 
 function setAmount(v) {
@@ -2014,8 +2186,12 @@ function renderTodayList() {
 
 function renderTxItem(tx, showActions = true) {
   const cat = getCategories().find(c => c.key === tx.category) || { emoji: '💸', name: '其他' };
+  const sub = tx.subcategory ? findCategoryByKey(tx.subcategory) : null;
   const time = new Date(tx.createdAt);
   const timeStr = `${String(time.getHours()).padStart(2,'0')}:${String(time.getMinutes()).padStart(2,'0')}`;
+  const catLabel = sub
+    ? `<span class="tx-cat">${cat.name}<span class="tx-subcat-arrow"> › </span><span class="tx-subcat">${sub.emoji} ${sub.name}</span></span>`
+    : `<span class="tx-cat">${cat.name}</span>`;
   const actions = showActions
     ? `<div class="tx-actions">
         <button class="tx-edit" onclick="editTransaction('${tx.id}')" title="编辑">✎</button>
@@ -2023,9 +2199,9 @@ function renderTxItem(tx, showActions = true) {
        </div>`
     : '';
   return `<div class="tx-item" id="tx-${tx.id}">
-    <div class="tx-emoji">${cat.emoji}</div>
+    <div class="tx-emoji">${sub ? sub.emoji : cat.emoji}</div>
     <div class="tx-info">
-      <div class="tx-cat">${cat.name}</div>
+      <div>${catLabel}</div>
       <div class="tx-note">${tx.note || '无备注'}</div>
     </div>
     <div class="tx-right">
@@ -2058,6 +2234,7 @@ function handleAddTransaction() {
     const idx = data.transactions.findIndex(t => t.id === editingTxId);
     if (idx >= 0) {
       data.transactions[idx].category = selectedCategory;
+      data.transactions[idx].subcategory = selectedSubcategory || '';
       data.transactions[idx].amount = amountVal;
       data.transactions[idx].note = note;
       saveData(data);
@@ -2078,6 +2255,7 @@ function handleAddTransaction() {
     id: generateId(),
     date: today,
     category: selectedCategory,
+    subcategory: selectedSubcategory || '',
     amount: amountVal,
     note: note,
     createdAt: Date.now()
@@ -2097,6 +2275,7 @@ function editTransaction(id) {
 
   editingTxId = id;
   selectCategory(tx.category);
+  if (tx.subcategory) selectSubcategory(tx.subcategory);
   document.getElementById('amount-input').value = tx.amount;
   document.getElementById('note-input').value = tx.note || '';
 
@@ -2112,7 +2291,10 @@ function editTransaction(id) {
 function cancelEdit() {
   editingTxId = null;
   selectedCategory = '';
+  selectedSubcategory = '';
   document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  const chipsEl = document.getElementById('subcat-chips');
+  if (chipsEl) chipsEl.style.display = 'none';
   document.getElementById('amount-input').value = '';
   document.getElementById('note-input').value = '';
 
@@ -2451,12 +2633,26 @@ async function requestMonthlySummary(m) {
   const income = m === '06' ? INCOME + BONUS : INCOME;
   const balance = income - getFixedBase(m) - (MONTHLY_INSTALLMENTS[m]||0) - totalSpent;
 
+  // Build subcategory breakdown
+  const subSpent = {};
+  txs.forEach(tx => {
+    if (tx.subcategory) {
+      subSpent[tx.subcategory] = (subSpent[tx.subcategory] || 0) + tx.amount;
+    }
+  });
+
   const catBreakdown = getCategories()
     .filter(c => (catSpent[c.key] || 0) > 0 || (budget[c.key] || 0) > 0)
-    .map(c => `${c.name}：实际¥${(catSpent[c.key]||0).toFixed(0)}/预算¥${budget[c.key]||0}`)
+    .map(c => {
+      const subs = getSubcategories(c.key)
+        .filter(s => subSpent[s.key] > 0)
+        .map(s => `${s.name}¥${subSpent[s.key].toFixed(0)}`);
+      const subStr = subs.length ? `（${subs.join('/')}）` : '';
+      return `${c.name}：实际¥${(catSpent[c.key]||0).toFixed(0)}/预算¥${budget[c.key]||0}${subStr}`;
+    })
     .join('，');
 
-  const prompt = `用户${MONTH_NAMES[m]}支出数据：${catBreakdown}，总支出¥${totalSpent.toFixed(0)}，结余¥${balance.toFixed(0)}。请用100字以内生成一份幽默犀利的月度消费点评，要有具体数据引用，结尾给一个下个月的省钱小建议。`;
+  const prompt = `用户${MONTH_NAMES[m]}支出数据：${catBreakdown}，总支出¥${totalSpent.toFixed(0)}，结余¥${balance.toFixed(0)}。请用120字以内生成一份幽默犀利的月度消费点评，要引用具体分类和子分类数据，结尾给一个下个月的省钱小建议。`;
 
   const comment = await callMinimax(prompt);
   textEl.textContent = comment || '这个月数据不够多，继续记录吧！';
@@ -2655,13 +2851,30 @@ function renderCatManageList() {
   if (!el) return;
   const cats = getCategories();
   const defaultKeys = new Set(DEFAULT_CATEGORIES.map(c => c.key));
+  const data = loadData();
 
   el.innerHTML = cats.map(c => {
     const isDefault = defaultKeys.has(c.key);
-    return `<div class="cat-manage-item">
-      <span class="cat-manage-emoji">${c.emoji}</span>
-      <span class="cat-manage-name">${c.name}</span>
-      ${isDefault ? '<span class="cat-manage-badge">默认</span>' : `<button class="cat-manage-del" onclick="deleteCustomCategory('${c.key}')" title="删除">✕</button>`}
+    const subs = getSubcategories(c.key);
+    const subTags = subs.map(s => {
+      // only user-added custom children for default cats can be deleted
+      const canDel = !isDefault || (data.customChildren?.[c.key] || []).some(x => x.key === s.key);
+      return `<span class="cat-manage-child-tag">
+        <span>${s.emoji}</span>${s.name}
+        ${canDel ? `<button class="cat-manage-child-del" onclick="deleteSubcategory('${c.key}','${s.key}')" title="删除">✕</button>` : ''}
+      </span>`;
+    }).join('');
+
+    return `<div>
+      <div class="cat-manage-item">
+        <span class="cat-manage-emoji">${c.emoji}</span>
+        <span class="cat-manage-name">${c.name}</span>
+        ${isDefault ? '<span class="cat-manage-badge">默认</span>' : `<button class="cat-manage-del" onclick="deleteCustomCategory('${c.key}')" title="删除">✕</button>`}
+      </div>
+      <div class="cat-manage-children">
+        ${subTags}
+        <button class="cat-manage-add-child" onclick="openSubcatPicker('${c.key}')">＋ 子分类</button>
+      </div>
     </div>`;
   }).join('') + `
     <div class="new-cat-row">
@@ -2669,6 +2882,59 @@ function renderCatManageList() {
       <input class="new-cat-input" id="inline-cat-name" type="text" placeholder="新分类名称" maxlength="6">
       <button class="btn btn-outline" style="padding:8px 14px; font-size:12px; flex-shrink:0;" onclick="addCategoryInline()">添加</button>
     </div>`;
+}
+
+function openSubcatPicker(parentKey) {
+  addingSubcatFor = parentKey;
+  openEmojiPicker();
+  // Override the modal title
+  setTimeout(() => {
+    const titleEl = document.querySelector('#emoji-overlay .modal-title');
+    if (titleEl) {
+      const parent = getCategories().find(c => c.key === parentKey);
+      titleEl.textContent = `给「${parent?.name || ''}」添加子分类`;
+    }
+    const confirmBtn = document.querySelector('#emoji-overlay .btn-primary');
+    if (confirmBtn) {
+      confirmBtn.textContent = '添加子分类';
+      confirmBtn.onclick = confirmAddSubcategory;
+    }
+  }, 10);
+}
+
+function confirmAddSubcategory() {
+  const name = document.getElementById('new-cat-name').value.trim();
+  if (!pickedEmoji) { showToast('请先选一个表情'); return; }
+  if (!name) { showToast('请输入子分类名称'); return; }
+
+  const data = loadData();
+  if (!data.customChildren) data.customChildren = {};
+  if (!data.customChildren[addingSubcatFor]) data.customChildren[addingSubcatFor] = [];
+
+  const all = getSubcategories(addingSubcatFor);
+  if (all.some(s => s.name === name)) { showToast('子分类名已存在'); return; }
+
+  data.customChildren[addingSubcatFor].push({
+    key: addingSubcatFor + '_custom_' + Date.now().toString(36),
+    name,
+    emoji: pickedEmoji
+  });
+  saveData(data);
+  pickedEmoji = '';
+  addingSubcatFor = '';
+  document.getElementById('new-cat-name').value = '';
+  closeEmojiPicker();
+  renderCatManageList();
+  showToast(`已添加子分类「${name}」✓`);
+}
+
+function deleteSubcategory(parentKey, childKey) {
+  const data = loadData();
+  if (!data.customChildren?.[parentKey]) return;
+  data.customChildren[parentKey] = data.customChildren[parentKey].filter(s => s.key !== childKey);
+  saveData(data);
+  renderCatManageList();
+  showToast('已删除');
 }
 
 function openEmojiPicker() {
