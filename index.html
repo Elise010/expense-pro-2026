@@ -1207,7 +1207,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
 /* Fixed expense items */
 .fi-item {
-  padding: 10px 14px;
+  padding: 10px 14px 6px;
   border-bottom: 1px solid var(--border);
 }
 .fi-item:last-child { border-bottom: none; }
@@ -1215,7 +1215,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 .fi-item-name {
   flex: 1;
@@ -1230,7 +1230,7 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 }
 .fi-item-name::placeholder { color: var(--text3); }
 .fi-item-amount {
-  width: 76px;
+  width: 80px;
   border: 1px solid var(--border2);
   border-radius: 6px;
   padding: 4px 8px;
@@ -1254,9 +1254,11 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-bottom: 4px;
 }
 .fi-month-pill {
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 10px;
   font-size: 10px;
   font-family: var(--font-h);
@@ -1283,7 +1285,9 @@ input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 }
 .fi-total-label { color: var(--text2); font-weight: 500; }
 .fi-total-value { font-weight: 700; font-family: var(--font-h); color: var(--sage); }
-.fi-add-row {
+.fi-action-row {
+  display: flex;
+  gap: 8px;
   padding: 8px 14px;
   border-top: 1px solid var(--border);
 }
@@ -1855,6 +1859,17 @@ async function initSupabase() {
   }
 }
 
+// Encode subcategory into category field for cloud storage: "food::food_cafe"
+function encodeCatForCloud(tx) {
+  return tx.subcategory ? `${tx.category}::${tx.subcategory}` : tx.category;
+}
+// Decode cloud category field back to {category, subcategory}
+function decodeCatFromCloud(raw) {
+  if (!raw) return { category: 'misc', subcategory: '' };
+  const parts = raw.split('::');
+  return { category: parts[0], subcategory: parts[1] || '' };
+}
+
 async function syncFromCloud() {
   if (!sb) return;
   updateSyncBadge('syncing');
@@ -1866,10 +1881,14 @@ async function syncFromCloud() {
     const lastSync = getLastSync();
 
     const cloudMap = new Map();
-    (rows || []).forEach(r => cloudMap.set(r.id, {
-      id: r.id, date: r.date, category: r.category,
-      amount: Number(r.amount), note: r.note || '', createdAt: r.created_at
-    }));
+    (rows || []).forEach(r => {
+      const { category, subcategory } = decodeCatFromCloud(r.category);
+      cloudMap.set(r.id, {
+        id: r.id, date: r.date, category,
+        subcategory, amount: Number(r.amount),
+        note: r.note || '', createdAt: r.created_at
+      });
+    });
 
     // created after lastSync & not in cloud = new local data, push up
     // created before lastSync & not in cloud = deleted on another device, drop
@@ -1899,7 +1918,7 @@ async function pushTxToCloud(tx) {
   updateSyncBadge('syncing');
   try {
     const { error } = await sb.from('transactions').upsert({
-      id: tx.id, date: tx.date, category: tx.category,
+      id: tx.id, date: tx.date, category: encodeCatForCloud(tx),
       amount: tx.amount, note: tx.note || '', created_at: tx.createdAt
     });
     if (error) throw error;
@@ -1938,7 +1957,7 @@ async function bulkPushToCloud(txs) {
   updateSyncBadge('syncing');
   try {
     const rows = txs.map(tx => ({
-      id: tx.id, date: tx.date, category: tx.category,
+      id: tx.id, date: tx.date, category: encodeCatForCloud(tx),
       amount: tx.amount, note: tx.note || '', created_at: tx.createdAt
     }));
     const { error } = await sb.from('transactions').upsert(rows);
@@ -1960,7 +1979,7 @@ async function flushPendingOps() {
       if (op.op === 'upsert' && op.tx) {
         const t = op.tx;
         const { error } = await sb.from('transactions').upsert({
-          id: t.id, date: t.date, category: t.category,
+          id: t.id, date: t.date, category: encodeCatForCloud(t),
           amount: t.amount, note: t.note || '', created_at: t.createdAt
         });
         if (error) throw error;
@@ -1990,7 +2009,8 @@ function handleRealtimeEvent(payload) {
   const data = loadData();
   if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
     const r = payload.new;
-    const tx = { id: r.id, date: r.date, category: r.category, amount: Number(r.amount), note: r.note || '', createdAt: r.created_at };
+    const { category, subcategory } = decodeCatFromCloud(r.category);
+    const tx = { id: r.id, date: r.date, category, subcategory, amount: Number(r.amount), note: r.note || '', createdAt: r.created_at };
     const idx = data.transactions.findIndex(t => t.id === tx.id);
     if (idx >= 0) data.transactions[idx] = tx;
     else data.transactions.push(tx);
@@ -2769,12 +2789,11 @@ function renderFixedItemsList() {
     <div class="fi-item" data-fi-id="${fi.id}">
       <div class="fi-item-header">
         <input class="fi-item-name" type="text" value="${escapeHtml(fi.name)}"
-          placeholder="名称" maxlength="10"
-          onchange="updateFixedItemField('${fi.id}','name',this.value)">
-        <span style="font-size:12px;color:var(--text3);">¥</span>
+          placeholder="支出名称" maxlength="10">
+        <span style="font-size:12px;color:var(--text3);flex-shrink:0;">¥</span>
         <input class="fi-item-amount" type="number" value="${fi.amount}"
           step="1" min="0" inputmode="numeric"
-          onchange="updateFixedItemField('${fi.id}','amount',parseFloat(this.value)||0)">
+          oninput="updateFiTotalLive()">
         <button class="fi-item-del" onclick="removeFixedItem('${fi.id}')" title="删除">✕</button>
       </div>
       <div class="fi-months">
@@ -2784,11 +2803,46 @@ function renderFixedItemsList() {
     </div>`).join('') + `
     <div class="fi-total">
       <span class="fi-total-label">当月合计（${MONTH_NAMES[currentM]}）</span>
-      <span class="fi-total-value">¥${total.toLocaleString()}</span>
+      <span class="fi-total-value" id="fi-total-val">¥${total.toLocaleString()}</span>
     </div>
-    <div class="fi-add-row">
-      <button class="btn btn-outline" style="width:100%;font-size:12px;padding:8px;" onclick="addFixedItem()">＋ 添加固定支出</button>
+    <div class="fi-action-row">
+      <button class="btn btn-outline" style="flex:1;font-size:12px;padding:8px;" onclick="addFixedItem()">＋ 添加</button>
+      <button class="btn btn-primary" style="flex:2;font-size:13px;padding:9px;" onclick="saveAllFixedItems()">💾 保存固定支出</button>
     </div>`;
+}
+
+function saveAllFixedItems() {
+  const data = loadData();
+  if (!data.settings) data.settings = getDefaultSettings();
+  const items = getFixedItems().map(fi => ({ ...fi }));
+  items.forEach(fi => {
+    const row = document.querySelector(`.fi-item[data-fi-id="${fi.id}"]`);
+    if (!row) return;
+    const nameEl = row.querySelector('.fi-item-name');
+    const amtEl = row.querySelector('.fi-item-amount');
+    if (nameEl) fi.name = nameEl.value.trim();
+    if (amtEl) fi.amount = parseFloat(amtEl.value) || 0;
+  });
+  data.settings.fixedItems = items;
+  saveData(data);
+  renderFixedItemsList();
+  renderGoalCard();
+  showToast('固定支出已保存 ✓');
+}
+
+function updateFiTotalLive() {
+  const currentM = getCurrentMonth();
+  const items = getFixedItems();
+  let liveTotal = 0;
+  items.forEach(fi => {
+    const row = document.querySelector(`.fi-item[data-fi-id="${fi.id}"]`);
+    if (!row) return;
+    const amtEl = row.querySelector('.fi-item-amount');
+    const amt = parseFloat(amtEl?.value) || 0;
+    if (fi.months.includes(currentM)) liveTotal += amt;
+  });
+  const el = document.getElementById('fi-total-val');
+  if (el) el.textContent = `¥${liveTotal.toLocaleString()}`;
 }
 
 function addFixedItem() {
